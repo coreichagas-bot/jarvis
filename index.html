@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#02060d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Jarvis">
+<title>J.A.R.V.I.S.</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="bg"></canvas>
+
+<!-- ============ TELA DE IGNIÇÃO ============ -->
+<section id="ignite" class="screen active">
+  <div class="ign-core">
+    <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
+    <button id="btnIgnite" class="ign-btn" aria-label="Iniciar sistemas"><span>INICIAR</span></button>
+  </div>
+  <p class="ign-hint">toque para inicializar os sistemas</p>
+  <p class="ign-brand">J.A.R.V.I.S. <small>v2.6</small></p>
+</section>
+
+<!-- ============ BOOT CINEMATOGRÁFICO ============ -->
+<section id="boot" class="screen">
+  <canvas id="bootCanvas"></canvas>
+  <canvas id="bootFace"></canvas>
+  <div class="boot-title" id="bootTitle"></div>
+  <div class="boot-sub" id="bootSub"></div>
+  <div class="boot-flash" id="bootFlash"></div>
+  <div class="boot-log" id="bootLog"></div>
+  <div class="boot-bar"><i id="bootFill"></i></div>
+  <div class="boot-pct" id="bootPct">0%</div>
+  <button class="skip" id="btnSkipBoot">pular ›</button>
+</section>
+
+<!-- ============ LOGIN / CADASTRO ============ -->
+<section id="auth" class="screen">
+  <div class="auth-wrap">
+    <div class="auth-logo"><div class="mini-reactor"></div><h1>J.A.R.V.I.S.</h1><p>Just A Rather Very Intelligent System</p></div>
+    <div class="glass auth-card">
+      <div class="tabs" id="authTabs">
+        <button class="tab on" data-t="login">Entrar</button>
+        <button class="tab" data-t="signup">Criar conta</button>
+      </div>
+      <form id="formLogin" class="auth-form">
+        <label>Usuário<input name="user" autocomplete="username" required></label>
+        <label>Senha<input name="pass" type="password" autocomplete="current-password" required></label>
+        <button class="btn primary" type="submit">Acessar sistema</button>
+        <p class="muted small" id="loginList"></p>
+      </form>
+      <div id="gWrap" class="g-wrap hidden"><div class="g-or"><span>ou</span></div><div id="gBtn"></div></div>
+      <form id="formSignup" class="auth-form hidden">
+        <label>Usuário<input name="user" autocomplete="username" required minlength="3" pattern="[a-zA-Z0-9_.\-]+"></label>
+        <label>Senha<input name="pass" type="password" autocomplete="new-password" required minlength="4"></label>
+        <label>Confirmar senha<input name="pass2" type="password" autocomplete="new-password" required minlength="4"></label>
+        <button class="btn primary" type="submit">Criar protocolo</button>
+        <p class="muted small">Sua conta, memória e histórico ficam guardados neste aparelho.</p>
+      </form>
+      <p class="err" id="authErr"></p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ONBOARDING ============ -->
+<section id="onboard" class="screen">
+  <div class="ob-face"><canvas id="obFace"></canvas></div>
+  <div class="glass ob-card">
+    <div class="ob-step" id="obStep"></div>
+    <div class="ob-body" id="obBody"></div>
+    <div class="ob-nav">
+      <button class="btn ghost" id="obBack">Voltar</button>
+      <button class="btn primary" id="obNext">Continuar</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HUD PRINCIPAL ============ -->
+<section id="hud" class="screen">
+  <div class="hud-frame"></div>
+  <header class="hud-top">
+    <div class="holo-card info">
+      <h3>J.A.R.V.I.S.</h3>
+      <p><i class="chk"></i><span id="lnSys">SISTEMA ONLINE</span></p>
+      <p><i class="chk"></i><span id="stCore">NÚCLEO IA ATIVO</span></p>
+      <p><i class="chk" id="statusDot"></i><span id="statusTxt">TODOS OS SISTEMAS OPERACIONAIS</span></p>
+    </div>
+    <div class="holo-card ver" id="btnSettings" role="button" aria-label="Configurações">
+      <div class="ver-ring"><span id="clock">00:00</span></div>
+      <small id="date"></small>
+      <small class="v">V 2.6.0 · ⚙</small>
+    </div>
+  </header>
+
+  <div class="hud-side left" id="sideLeft">
+    <div class="holo-card mini"><b>VOZ</b><span id="stVoice">---</span><canvas class="spark" data-k="0"></canvas></div>
+    <div class="holo-card mini"><b>TAREFAS</b><span id="stTasks">0</span><div class="minibars" id="taskBars"></div></div>
+    <div class="holo-card mini"><b>PRÓXIMO</b><span id="stNext">—</span></div>
+  </div>
+  <div class="hud-side right">
+    <div class="holo-card mini"><b>BATERIA</b><span id="stBatt">—</span><canvas class="spark" data-k="1"></canvas></div>
+    <div class="holo-card mini"><b>REDE</b><span id="stNet">—</span><div class="radar"></div></div>
+    <div class="holo-card mini"><b>CLIMA</b><span id="stWx">—</span></div>
+    <div class="holo-card mini"><b>MEMÓRIA</b><span id="stMem">0</span></div>
+  </div>
+
+  <div class="face-zone" id="faceZone">
+    <canvas id="face"></canvas>
+  </div>
+
+  <div class="subtitle" id="subtitle">
+    <p class="you" id="youTxt"></p>
+    <p class="jv" id="jvTxt"></p>
+  </div>
+
+  <div class="detail glass hidden" id="detailCard">
+    <button class="x" id="detailClose">×</button>
+    <div id="detailBody"></div>
+    <div class="detail-actions" id="detailActions"></div>
+  </div>
+
+  <div class="controls">
+    <button class="ctl" id="btnKeyboard" aria-label="Digitar"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
+    <button class="mic" id="btnMic" aria-label="Falar com o Jarvis">
+      <span class="mic-ring"></span><span class="mic-ring b"></span>
+      <svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
+    </button>
+    <button class="ctl" id="btnCam" aria-label="Mostrar foto"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="14" r="3.6"/></svg></button>
+  </div>
+  <canvas id="wave"></canvas>
+  <div class="conv-toggle"><label><input type="checkbox" id="convMode" checked> <span>modo conversa contínua</span></label></div>
+
+  <nav class="dock" id="dock">
+    <button data-panel="organize"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14l2.5 2.5L16 12"/></svg><span>Agenda</span></button>
+    <button data-panel="study"><svg viewBox="0 0 24 24"><path d="M2 8l10-5 10 5-10 5z"/><path d="M6 10v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5M22 8v6"/></svg><span>Estudo</span></button>
+    <button data-panel="vision"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="14" r="3.6"/></svg><span>Visão</span></button>
+    <button data-panel="youtube"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z"/></svg><span>Vídeos</span></button>
+    <button data-panel="drive"><svg viewBox="0 0 24 24"><path d="M5 17h14l-1.5-6.5A2 2 0 0 0 15.6 9H8.4a2 2 0 0 0-1.9 1.5z"/><circle cx="7.5" cy="17.5" r="1.6"/><circle cx="16.5" cy="17.5" r="1.6"/><path d="M3 13h2M19 13h2"/></svg><span>Carro</span></button>
+    <button data-panel="whatsapp"><svg viewBox="0 0 24 24"><path d="M20.5 11.6a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.5-4.3A8.5 8.5 0 1 1 20.5 11.6z"/><path d="M9 8.8c.2 2.8 3 5.8 6 6.2l1-1.4-1.9-1-.9.8c-1-.4-2.3-1.6-2.8-2.7l.8-.9-1-1.9z"/></svg><span>WhatsApp</span></button>
+    <button data-panel="instagram"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r=".8"/></svg><span>Clientes</span></button>
+    <button data-panel="pc" class="desk-only"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="13" rx="2"/><path d="M8 21h8M12 16v5M7 12l3-3 2 2 4-4"/></svg><span>PC</span></button>
+    <button data-panel="memory"><svg viewBox="0 0 24 24"><path d="M9 3a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3 3 3 0 0 0 3-2V5a3 3 0 0 0-3-2zM15 3a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-3 3 3 3 0 0 1-3-2"/></svg><span>Memória</span></button>
+    <button data-panel="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Ajustes</span></button>
+  </nav>
+
+  <form class="typebar" id="typeBar">
+    <button type="button" class="attach" id="btnAttach" aria-label="Anexar">+</button>
+    <input id="typeInput" placeholder="Fale com o Jarvis..." autocomplete="off">
+    <button class="send" type="submit">➤</button>
+  </form>
+  <div class="attach-chip hidden" id="attachChip"></div>
+</section>
+
+<!-- ============ PAINÉIS (bottom sheets) ============ -->
+<div class="sheet-backdrop" id="sheetBackdrop"></div>
+<aside class="sheet glass" id="sheet">
+  <div class="sheet-grab"></div>
+  <header class="sheet-head"><h2 id="sheetTitle">Painel</h2><button class="x" id="sheetClose">×</button></header>
+  <div class="sheet-body" id="sheetBody"></div>
+</aside>
+
+<div class="toast" id="toast"></div>
+<input type="file" id="filePick" hidden>
+
+<script type="importmap">{"imports":{"three":"./js/vendor/three/three.module.js","three/addons/":"./js/vendor/three/addons/"}}</script>
+<script type="module" src="js/head3d.js"></script>
+<script src="js/config.js"></script>
+<script src="js/store.js"></script>
+<script src="js/face.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/weather.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/voice.js"></script>
+<script src="js/desk.js"></script>
+<script src="js/nav.js"></script>
+<script src="js/slides.js"></script>
+<script src="js/panels.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

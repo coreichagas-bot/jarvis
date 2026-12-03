@@ -1,0 +1,2 @@
+Rosto 3D do Jarvis: modelo "facecap" por Bannaflak (bannaflak.com), licenca CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Texturas removidas e material holografico aplicado pelo app.
+Motor 3D: three.js (MIT).

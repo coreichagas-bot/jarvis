@@ -1,0 +1,49 @@
+{
+  "name": "jarvis",
+  "productName": "J.A.R.V.I.S.",
+  "version": "2.6.0",
+  "description": "Assistente pessoal Jarvis",
+  "main": "desktop/main.js",
+  "author": "Jarvis",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis portable"
+  },
+  "build": {
+    "appId": "app.jarvis.assistente",
+    "productName": "JARVIS",
+    "files": [
+      "index.html",
+      "style.css",
+      "manifest.webmanifest",
+      "sw.js",
+      "js/**",
+      "icons/**",
+      "assets/**",
+      "desktop/**"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "icon": "icons/icon-512.png",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "JARVIS"
+    },
+    "portable": {
+      "artifactName": "JARVIS-portatil.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0"
+  }
+}

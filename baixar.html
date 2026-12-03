@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Baixar o J.A.R.V.I.S.</title>
+<meta name="description" content="Assistente pessoal com rosto holográfico, voz, slides, música, modo carro e muito mais. Para celular e PC.">
+<meta property="og:title" content="J.A.R.V.I.S. — seu assistente pessoal">
+<meta property="og:description" content="Celular e PC. Rosto holográfico 3D, voz, slides, música, modo carro.">
+<meta property="og:image" content="icons/icon-512.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  :root{--c:#3ee0ff;--g:#ffb547;--bg:#020a14}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -10%,#0b3550 0,var(--bg) 60%);color:#e8fbff;font-family:'Segoe UI',system-ui,sans-serif;
+    background-attachment:fixed}
+  body:before{content:'';position:fixed;inset:0;pointer-events:none;background:linear-gradient(rgba(62,224,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(62,224,255,.05) 1px,transparent 1px);background-size:44px 44px;mask:linear-gradient(transparent,#000 40%)}
+  main{max-width:980px;margin:0 auto;padding:48px 20px 60px;position:relative}
+  .hero{text-align:center}
+  .core{width:120px;height:120px;margin:0 auto 18px;border-radius:50%;border:1px solid var(--c);box-shadow:0 0 60px rgba(62,224,255,.6),inset 0 0 30px rgba(255,255,255,.25);
+    background:radial-gradient(circle,#c8faff 0,#3ee0ff 18%,rgba(0,140,220,.35) 45%,rgba(0,20,40,.9) 72%);animation:p 2.4s ease-in-out infinite}
+  @keyframes p{50%{box-shadow:0 0 90px rgba(62,224,255,.9),inset 0 0 30px rgba(255,255,255,.4)}}
+  h1{font-size:clamp(34px,7vw,64px);letter-spacing:.35em;margin:0 0 6px;font-weight:600;text-shadow:0 0 24px rgba(62,224,255,.6)}
+  .tag{opacity:.75;letter-spacing:.2em;text-transform:uppercase;font-size:13px;margin:0 0 34px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;margin-top:10px}
+  .card{background:rgba(8,30,48,.65);border:1px solid rgba(62,224,255,.25);border-radius:18px;padding:24px;backdrop-filter:blur(8px);position:relative}
+  .card h2{margin:0 0 6px;font-size:22px;color:var(--c)}
+  .card p{opacity:.8;line-height:1.5;margin:6px 0 14px;font-size:15px}
+  .btn{display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;color:#001018;background:linear-gradient(90deg,#1fc8ff,#5ff0ff);padding:14px 18px;border-radius:12px;font-weight:700;letter-spacing:.06em;margin:8px 0;box-shadow:0 0 24px rgba(62,224,255,.35)}
+  .btn.alt{background:transparent;color:var(--c);border:1px solid var(--c);box-shadow:none}
+  ol{padding-left:20px;margin:8px 0 0;line-height:1.6;font-size:14px;opacity:.85}
+  .feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:34px 0 0}
+  .feat div{border:1px solid rgba(62,224,255,.15);border-radius:12px;padding:12px 14px;font-size:14px;background:rgba(2,16,28,.5)}
+  .feat b{color:var(--g)}
+  .note{font-size:13px;opacity:.65;margin-top:26px;line-height:1.5;text-align:center}
+  .qr{display:block;margin:10px auto 0;width:150px;height:150px;border-radius:10px;background:#fff;padding:8px}
+</style>
+</head>
+<body>
+<main>
+  <section class="hero">
+    <div class="core"></div>
+    <h1>J.A.R.V.I.S.</h1>
+    <p class="tag">Seu assistente pessoal · celular e PC</p>
+  </section>
+
+  <div class="grid">
+    <div class="card">
+      <h2>📱 Celular (Android e iPhone)</h2>
+      <p>Abra o app e instale na tela inicial. Fica igual a um aplicativo e atualiza sozinho.</p>
+      <a class="btn" href="./">ABRIR O JARVIS</a>
+      <ol>
+        <li><b>Android (Chrome):</b> menu ⋮ → <b>Instalar app</b> / Adicionar à tela inicial.</li>
+        <li><b>iPhone (Safari):</b> botão Compartilhar ⬆ → <b>Adicionar à Tela de Início</b>.</li>
+      </ol>
+      <img class="qr" id="qr" alt="QR code para abrir no celular">
+    </div>
+    <div class="card">
+      <h2>💻 PC (Windows 10/11)</h2>
+      <p>Versão completa: abre programas, grava a tela, otimiza o PC, atalho Ctrl+Shift+J e inicia com o Windows (opcional).</p>
+      <a class="btn" href="https://github.com/coreichagas-bot/jarvis/releases/latest/download/JARVIS-Setup.exe">⤓ BAIXAR INSTALADOR (.exe)</a>
+      <a class="btn alt" href="https://github.com/coreichagas-bot/jarvis/releases/latest/download/JARVIS-portatil.exe">⤓ Versão portátil (sem instalar)</a>
+      <ol>
+        <li>Se o Windows mostrar “O Windows protegeu o computador”, clique em <b>Mais informações → Executar assim mesmo</b> (o app não tem assinatura paga da Microsoft).</li>
+        <li>Na primeira vez, crie sua conta e cole sua chave grátis do Gemini (ou da OpenAI).</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="feat">
+    <div><b>Rosto 3D holográfico</b><br>boca e olhos animados enquanto fala</div>
+    <div><b>Voz e texto</b><br>fala com você pelo nome</div>
+    <div><b>Slides</b><br>cria apresentações, PDF e Chrome</div>
+    <div><b>Música</b><br>busca e toca qualquer música</div>
+    <div><b>Modo Carro</b><br>mapa e rota falada curva a curva</div>
+    <div><b>Estudos</b><br>explica matéria e faz simulado</div>
+    <div><b>Protocolos</b><br>festa, foco, noite e estudo</div>
+    <div><b>Organização</b><br>tarefas, lembretes e agenda</div>
+  </div>
+
+  <p class="note">Cada pessoa usa a própria conta e a própria chave de IA; tudo fica salvo no aparelho de quem usa.<br>
+    Rosto 3D: modelo “facecap” de Bannaflak (CC BY 4.0) · three.js</p>
+</main>
+<script>
+  // QR code do próprio site (gerado por serviço público só com o endereço do app)
+  document.getElementById('qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=0&data=' + encodeURIComponent(new URL('./', location.href).href);
+</script>
+</body>
+</html>
