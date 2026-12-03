@@ -6,12 +6,13 @@ const FX = (() => {
   // ---------- fundo: partículas + grade ----------
   function background(cv) {
     const ctx = cv.getContext('2d'); let w, h; const dots = [];
-    const rs = () => { const d = Math.min(devicePixelRatio || 1, 2); w = innerWidth; h = innerHeight; cv.width = w * d; cv.height = h * d; ctx.setTransform(d, 0, 0, d, 0, 0); };
+    const rs = () => { const d = PERF.dpr(); w = innerWidth; h = innerHeight; cv.width = w * d; cv.height = h * d; ctx.setTransform(d, 0, 0, d, 0, 0); };
     rs(); addEventListener('resize', rs);
-    for (let i = 0; i < 70; i++) dots.push({ x: Math.random(), y: Math.random(), v: 0.002 + Math.random() * 0.01, s: Math.random() * 1.6 + 0.3 });
+    for (let i = 0; i < (PERF.lite ? 30 : 70); i++) dots.push({ x: Math.random(), y: Math.random(), v: 0.002 + Math.random() * 0.01, s: Math.random() * 1.6 + 0.3 });
     let t = 0;
-    (function loop() {
-      t += 0.016; ctx.clearRect(0, 0, w, h);
+    PERF.loop(function () {
+      if (document.body.classList.contains('bg-off')) return;
+      t += PERF.lite ? 0.04 : 0.016; ctx.clearRect(0, 0, w, h);
       const g = ctx.createRadialGradient(w / 2, h * 0.45, 0, w / 2, h * 0.45, Math.max(w, h) * 0.7);
       g.addColorStop(0, '#06233d'); g.addColorStop(0.5, '#03101f'); g.addColorStop(1, '#010409');
       ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
@@ -21,8 +22,7 @@ const FX = (() => {
       for (let i = -12; i <= 12; i++) { ctx.beginPath(); ctx.moveTo(w / 2 + i * 30, hor); ctx.lineTo(w / 2 + i * 160, h); ctx.stroke(); }
       for (let k = 0; k < 9; k++) { const y = hor + Math.pow(((k + (t * 0.4) % 1) / 9), 2) * (h - hor); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
       for (const d of dots) { d.y -= d.v * 0.1; if (d.y < 0) d.y = 1; ctx.fillStyle = `rgba(120,230,255,${0.15 + 0.3 * Math.sin(t + d.x * 9) ** 2})`; ctx.fillRect(d.x * w, d.y * h, d.s, d.s); }
-      requestAnimationFrame(loop);
-    })();
+    }, PERF.lite ? 20 : 30);
   }
 
   // ---------- sons sintetizados ----------
@@ -60,7 +60,7 @@ const FX = (() => {
   async function playIntro(settings) {
     stopIntro(true);
     if (!settings.introOn) return false;
-    const blob = await Store.loadIntro(); if (!blob) return playIntroYT(settings);
+    const blob = await Store.loadIntro(); if (!blob) return settings.introYT ? playIntroYT(settings) : playRockIntro(settings);
     music = new Audio(URL.createObjectURL(blob)); music.volume = 0;
     try { await music.play(); } catch { return false; }
     const target = settings.introVolume ?? 0.8; let v = 0;
@@ -68,7 +68,33 @@ const FX = (() => {
     musicTimer = setTimeout(() => fadeIntro(), (settings.introSeconds || 30) * 1000);
     return true;
   }
-  // sem arquivo próprio: toca o clipe oficial no YouTube num mini player visível
+  // sem arquivo próprio: abertura de rock ORIGINAL sintetizada no aparelho (sem anúncio, sem direitos de terceiros)
+  function playRockIntro(settings) {
+    const a = ac(); if (a.state === 'suspended') a.resume();
+    const out = a.createGain(); out.gain.value = 0; out.connect(a.destination);
+    const vol = (settings.introVolume ?? 0.8) * 0.55; out.gain.linearRampToValueAtTime(vol, a.currentTime + 0.6);
+    const dist = a.createWaveShaper(), curve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 6) * 0.8; } dist.curve = curve; dist.oversample = '2x';
+    const cab = a.createBiquadFilter(); cab.type = 'lowpass'; cab.frequency.value = 3200; dist.connect(cab); cab.connect(out);
+    const noiseBuf = a.createBuffer(1, a.sampleRate, a.sampleRate); const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    const bpm = 108, beat = 60 / bpm, t0 = a.currentTime + 0.15, bars = Math.ceil(((settings.introSeconds || 30) + 3) / (beat * 4));
+    const chord = (t, root, dur) => { [1, 1.5, 2].forEach((m, k) => { [0, 0.06].forEach(det => { const o = a.createOscillator(); o.type = 'sawtooth'; o.frequency.value = root * m * (1 + det / 100); const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16 / (k + 1), t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(dist); o.start(t); o.stop(t + dur + 0.05); }); }); };
+    const kick = t => { const o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14); g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22); o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.25); };
+    const hit = (t, f, len, v) => { const s = a.createBufferSource(); s.buffer = noiseBuf; const bp = a.createBiquadFilter(); bp.type = f > 5000 ? 'highpass' : 'bandpass'; bp.frequency.value = f; const g = a.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(bp); bp.connect(g); g.connect(out); s.start(t); s.stop(t + len + 0.02); };
+    // riff original em Mi: E5 · E5 · G5 · A5 | E5 · D5 · B4 (power chords com abafado)
+    const E = 82.41, G = 98, A = 110, D = 73.42, B = 61.74;
+    const riff = [[0, E, 0.18], [0.5, E, 0.18], [1, G, 0.4], [1.5, A, 0.55], [2.5, E, 0.18], [3, D, 0.4], [3.5, B, 0.45]];
+    for (let b = 0; b < bars; b++) {
+      const bt = t0 + b * beat * 4, intro = b < 2;
+      riff.forEach(([p, f, d]) => chord(bt + p * beat, f, d * beat * 2));
+      if (!intro) for (let k = 0; k < 4; k++) { kick(bt + k * beat); if (k % 2) hit(bt + k * beat, 1800, 0.18, 0.5); }
+      for (let k = 0; k < 8; k++) hit(bt + k * beat / 2, 8000, 0.04, intro ? 0.05 : 0.12);
+      if (b === 1) for (let k = 0; k < 4; k++) hit(bt + 3 * beat + k * beat / 4, 1500, 0.1, 0.35); // virada da bateria
+    }
+    music = { synth: true, volume: vol, pause() { try { out.gain.cancelScheduledValues(a.currentTime); out.gain.setValueAtTime(0, a.currentTime); setTimeout(() => out.disconnect(), 100); } catch { } }, out };
+    musicTimer = setTimeout(() => fadeIntro(), (settings.introSeconds || 30) * 1000);
+    return true;
+  }
+  // opcional: clipe oficial no YouTube (pode ter anúncio) num mini player visível
   const BIB = 'pAgnJDJN4VA'; let yt = null;
   function ytCmd(func, args = []) { try { yt && yt.querySelector('iframe').contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), '*'); } catch { } }
   function playIntroYT(settings) {
@@ -82,9 +108,10 @@ const FX = (() => {
     musicTimer = setTimeout(() => fadeIntro(), (settings.introSeconds || 30) * 1000);
     return true;
   }
-  function duck(on) { if (music && music.yt) { ytCmd('setVolume', [on ? 12 : 60]); return; } if (music) music.volume = on ? 0.12 : 0.6; }
+  function duck(on) { if (music && music.synth) { const a = ac(); music.out.gain.setTargetAtTime(on ? music.volume * 0.15 : music.volume * 0.7, a.currentTime, 0.2); return; } if (music && music.yt) { ytCmd('setVolume', [on ? 12 : 60]); return; } if (music) music.volume = on ? 0.12 : 0.6; }
   function fadeIntro(ms = 2500) {
     if (!music) return; const m = music; music = null; clearTimeout(musicTimer);
+    if (m.synth) { const a = ac(); m.out.gain.cancelScheduledValues(a.currentTime); m.out.gain.setValueAtTime(m.out.gain.value, a.currentTime); m.out.gain.linearRampToValueAtTime(0, a.currentTime + ms / 1000); setTimeout(() => m.out.disconnect(), ms + 200); return; }
     if (m.yt) { const el = yt; let v = Math.round(m.volume * 100); const iv = setInterval(() => { v -= 4; if (v <= 0) { clearInterval(iv); el && el.remove(); if (yt === el) yt = null; } else { const f = el && el.querySelector('iframe'); try { f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'setVolume', args: [v] }), '*'); } catch { } } }, 100); return; }
     const step = m.volume / (ms / 80); const iv = setInterval(() => { m.volume = Math.max(0, m.volume - step); if (m.volume <= 0.01) { clearInterval(iv); m.pause(); } }, 80);
   }

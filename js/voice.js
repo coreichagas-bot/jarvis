@@ -158,7 +158,7 @@ const Voice = (() => {
   // ---------- escuta ----------
   let rec = null, mediaRec = null;
   const hasNativeSTT = !!SR;
-  function listen(D, { onInterim, onLevel } = {}) {
+  function listen(D, { onInterim, onLevel, direct } = {}) {
     return new Promise((resolve, reject) => {
       if (SR && D.settings.sttMode !== 'ai' && !window.jarvisDesktop) {
         rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
@@ -172,11 +172,11 @@ const Voice = (() => {
         rec.onend = () => { rec = null; resolve((final || interim).trim()); };
         try { rec.start(); } catch (e) { reject(e); }
       } else {
-        recordAndTranscribe(D, onInterim, onLevel).then(resolve, reject);
+        recordAndTranscribe(D, onInterim, onLevel, direct).then(resolve, reject);
       }
     });
   }
-  async function recordAndTranscribe(D, onInterim, onLevel) {
+  async function recordAndTranscribe(D, onInterim, onLevel, direct) {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     const a = FX.ac(), src = a.createMediaStreamSource(stream), an = a.createAnalyser(); an.fftSize = 1024; src.connect(an);
     const chunks = []; mediaRec = new MediaRecorder(stream); mediaRec.ondataavailable = e => e.data.size && chunks.push(e.data);
@@ -189,11 +189,14 @@ const Voice = (() => {
         onLevel && onLevel(Math.min(1, rms * 5));
         const now = performance.now();
         if (rms > 0.035) { spoke = true; silentSince = 0; } else if (spoke && !silentSince) silentSince = now;
-        if ((spoke && silentSince && now - silentSince > 1300) || now - t0 > 15000 || (!spoke && now - t0 > 7000) || !mediaRec || mediaRec.state !== 'recording') { clearInterval(iv); try { mediaRec.stop(); } catch { res(); } }
+        if ((spoke && silentSince && now - silentSince > 950) || now - t0 > 15000 || (!spoke && now - t0 > 7000) || !mediaRec || mediaRec.state !== 'recording') { clearInterval(iv); try { mediaRec.stop(); } catch { res(); } }
       }, 60);
     });
     stream.getTracks().forEach(t => t.stop()); mediaRec = null;
     if (!spoke) return '';
+    const blob = new Blob(chunks, { type: chunks[0]?.type || 'audio/webm' });
+    // Gemini entende o áudio direto: transcreve e responde numa chamada só (bem mais rápido)
+    if (direct && AI.activeProvider(D.settings) === 'gemini') return { audio: { kind: 'audio', mime: (blob.type || 'audio/webm').split(';')[0], data: await blobToB64(blob) } };
     onInterim && onInterim('transcrevendo...');
     return AI.transcribe(D, new Blob(chunks, { type: chunks[0]?.type || 'audio/webm' }));
   }

@@ -40,6 +40,7 @@ Se a pessoa pedir algo atual (notícias, placar, cotação, lançamento), use a 
 
 REGRAS DE RESPOSTA — responda SEMPRE com um único objeto JSON válido, sem nada fora dele:
 {"fala": "o que você vai FALAR em voz alta", "tela": "conteúdo opcional para mostrar na tela (markdown simples) ou vazio", "acoes": [ ... ]}
+- Se a mensagem do usuário vier como ÁUDIO (mensagem de voz), inclua também "ouvi": "transcrição exata do que ele falou". Se o áudio não tiver fala, devolva "ouvi": "" e "fala": "".
 - "fala" é lida por voz: frases curtas e naturais, sem markdown, sem emojis, sem listas, sem URLs. Normalmente 1 a 4 frases. Para explicar matéria, pode falar mais (até ~12 frases), de forma didática, com exemplos.
 - Use "tela" para fórmulas, listas, passo a passo, resumos e textos longos.
 - Seja proativo: se a pessoa pedir algo que uma ação resolve, use a ação.
@@ -90,7 +91,7 @@ AÇÕES DISPONÍVEIS (campo "tipo"):
   function parseJSON(txt) {
     if (!txt) return { fala: '', tela: '', acoes: [] };
     let t = txt.trim().replace(/^```(json)?/i, '').replace(/```$/, '').trim();
-    try { const o = JSON.parse(t); return { fala: o.fala || '', tela: o.tela || '', acoes: Array.isArray(o.acoes) ? o.acoes : [] }; }
+    try { const o = JSON.parse(t); return { fala: o.fala || '', tela: o.tela || '', acoes: Array.isArray(o.acoes) ? o.acoes : [], ouvi: o.ouvi || '' }; }
     catch { const m = t.match(/\{[\s\S]*\}/); if (m) { try { const o = JSON.parse(m[0]); return { fala: o.fala || '', tela: o.tela || '', acoes: o.acoes || [] }; } catch { } } }
     return { fala: t.slice(0, 600), tela: '', acoes: [] };
   }
@@ -116,16 +117,24 @@ AÇÕES DISPONÍVEIS (campo "tipo"):
 
   // Gemini às vezes responde 503 (sobrecarregado) ou 500: tenta de novo e troca para outro modelo Flash
   const GEM_FALLBACK = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'];
-  async function geminiPost(s, body, method = 'generateContent') {
+  const noThink = {};
+  async function geminiPost(s, body, method = 'generateContent', fast = true) {
     const models = [...new Set([s.geminiModel || 'gemini-flash-latest', ...GEM_FALLBACK])];
     let last = null;
     for (let i = 0; i < models.length; i++) {
       for (let tryN = 0; tryN < 2; tryN++) {
-        let r; try { r = await fetch(GEM + encodeURIComponent(models[i]) + ':' + method, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': s.geminiKey }, body: JSON.stringify(body) }); }
+        // resposta rápida: raciocínio interno no mínimo (é o que mais atrasa a conversa)
+        let b = body;
+        if (fast && !noThink[models[i]]) {
+          const m = models[i], tc = /2\.5-flash/.test(m) ? { thinkingBudget: 0 } : /2\.5-pro/.test(m) ? { thinkingBudget: 128 } : { thinkingLevel: /pro/.test(m) ? 'low' : 'minimal' };
+          b = Object.assign({}, body, { generationConfig: Object.assign({}, body.generationConfig || {}, { thinkingConfig: tc }) });
+        }
+        let r; try { r = await fetch(GEM + encodeURIComponent(models[i]) + ':' + method, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': s.geminiKey }, body: JSON.stringify(b) }); }
         catch (e) { last = { r: { ok: false, status: 0 }, j: { error: { message: 'sem internet' } } }; break; }
         const j = await r.json().catch(() => ({}));
         if (r.ok) { if (i > 0) console.info('Gemini: usando', models[i]); return { r, j }; }
         last = { r, j };
+        if (r.status === 400 && b !== body && /think/i.test(j.error?.message || '')) { noThink[models[i]] = true; tryN--; continue; } // modelo não aceita: tenta sem
         if (r.status === 503 || r.status === 500 || r.status === 502 || r.status === 504) { await new Promise(w => setTimeout(w, 700 * (tryN + 1))); continue; }
         break; // outros erros: pula para o próximo modelo (404/429) ou desiste (chave)
       }
@@ -135,6 +144,7 @@ AÇÕES DISPONÍVEIS (campo "tipo"):
     return last;
   }
 
+  const oaiNoEffort = {};
   async function openai(s, system, history, userText, attachments = [], json = true) {
     const messages = [];
     if (system) messages.push({ role: 'system', content: system });
@@ -148,9 +158,15 @@ AÇÕES DISPONÍVEIS (campo "tipo"):
     content.push({ type: 'text', text: userText || '(veja o anexo)' });
     messages.push({ role: 'user', content });
     const body = { model: s.openaiModel || 'gpt-5-mini', messages };
+    // modelos com raciocínio (gpt-5, o-series) pensam vários segundos: no chat usa o mínimo
+    if (/^(gpt-5|o\d)/i.test(body.model) && !oaiNoEffort[body.model]) body.reasoning_effort = /^gpt-5/i.test(body.model) ? 'minimal' : 'low';
     if (json) body.response_format = { type: 'json_object' };
-    const r = await fetch(OAI + 'chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.openaiKey }, body: JSON.stringify(body) });
-    const j = await r.json().catch(() => ({}));
+    let r = await fetch(OAI + 'chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.openaiKey }, body: JSON.stringify(body) });
+    let j = await r.json().catch(() => ({}));
+    if (r.status === 400 && body.reasoning_effort && /reasoning/i.test(j.error?.message || '')) { // modelo não aceita: repete sem
+      oaiNoEffort[body.model] = true; delete body.reasoning_effort;
+      r = await fetch(OAI + 'chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.openaiKey }, body: JSON.stringify(body) }); j = await r.json().catch(() => ({}));
+    }
     if (!r.ok) throw new Error(friendly('OpenAI', r.status, j.error?.message));
     return j.choices?.[0]?.message?.content || '';
   }

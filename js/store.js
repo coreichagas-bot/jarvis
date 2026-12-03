@@ -1,3 +1,15 @@
+/* ===== Desempenho: modo leve automático em aparelhos mais fracos ===== */
+window.PERF = (() => {
+  const saved = (() => { try { return localStorage.getItem('jarvis.perf') || 'auto'; } catch { return 'auto'; } })();
+  const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+  const P = { mode: saved, lite: saved === 'leve' || (saved === 'auto' && weak) };
+  P.fps = P.lite ? 30 : 60;
+  P.dpr = () => Math.min(window.devicePixelRatio || 1, P.lite ? 1.25 : 1.75);
+  P.set = m => { try { localStorage.setItem('jarvis.perf', m); } catch { } };
+  /** loop de animação que respeita o fps e pausa com o app escondido */
+  P.loop = (fn, fps) => { let last = 0; const step = n => { requestAnimationFrame(step); if (document.hidden) return; const f = fps || P.fps; if (n - last < 1000 / f - 2) return; last = n; fn(n); }; requestAnimationFrame(step); };
+  return P;
+})();
 /* ===== Armazenamento local: contas, dados por usuário, áudio da intro ===== */
 const Store = (() => {
   const LS = window.localStorage;

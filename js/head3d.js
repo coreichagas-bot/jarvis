@@ -49,7 +49,7 @@ function holoMat() {
 
 async function init() {
   const cv = document.createElement('canvas');
-  renderer = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true });
+  renderer = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: !window.PERF?.lite, powerPreference: 'low-power', premultipliedAlpha: true, preserveDrawingBuffer: true });
   renderer.setClearColor(0x000000, 0);
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(24, 1, 0.01, 100);
@@ -93,7 +93,7 @@ let mouthPh = 0;
 /** Desenha a cabeça e devolve o canvas. p = {yaw, pitch, mouth, blink, hue, t, gx, gy, flick, dt} */
 H.render = function (px, p) {
   if (!H.ready) return null;
-  px = Math.max(64, Math.min(1400, Math.round(px)));
+  px = Math.max(64, Math.min(window.PERF?.lite ? 520 : 900, Math.round(px / 16) * 16));
   const c = renderer.domElement;
   if (c.width !== px) { renderer.setPixelRatio(1); renderer.setSize(px, px, false); camera.aspect = 1; camera.updateProjectionMatrix(); }
   holoUniforms.uTime.value = p.t;

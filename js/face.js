@@ -13,7 +13,7 @@ class HoloFace {
     this.resize(); window.addEventListener('resize', () => this.resize());
   }
   resize() {
-    const r = this.cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = this.cv.getBoundingClientRect(), dpr = PERF.dpr();
     this.w = Math.max(10, r.width); this.h = Math.max(10, r.height); this.dpr = dpr;
     this.cv.width = this.w * dpr; this.cv.height = this.h * dpr;
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -398,7 +398,7 @@ class HoloFace {
   setLevel(v) { this.level = Math.max(0, Math.min(1, v)); }
   setState(s) { this.state = s; const b = this.tint ?? 200; this.hueT = s === 'thinking' ? (this.tint != null ? b + 20 : 38) : s === 'listening' ? b - 8 : s === 'error' ? 355 : b; }
   setTint(h) { this.tint = h; this.setState(this.state); }
-  start() { if (this.running) return; this.running = true; this.last = performance.now(); const loop = n => { if (!this.running) return; this.frame(n); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+  start() { if (this.running) return; this.running = true; this.last = performance.now(); let lastF = 0; const loop = n => { if (!this.running) return; requestAnimationFrame(loop); if (document.hidden || n - lastF < 1000 / PERF.fps - 2) return; lastF = n; this.frame(n); }; requestAnimationFrame(loop); }
   stop() { this.running = false; }
   frame(now) {
     const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; this.t += dt;

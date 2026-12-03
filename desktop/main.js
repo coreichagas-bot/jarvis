@@ -15,7 +15,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: Math.min(1280, width), height: Math.min(860, height), minWidth: 380, minHeight: 600,
     backgroundColor: '#02060d', title: 'J.A.R.V.I.S.', icon: path.join(ROOT, 'icons', 'icon-512.png'), autoHideMenuBar: true,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' }
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: true, autoplayPolicy: 'no-user-gesture-required' }
   });
   win.loadFile(path.join(ROOT, 'index.html'));
   if (process.env.JARVIS_SMOKE) win.webContents.on('console-message', (e, lvl, msg) => { if (lvl >= 2) console.log('PAGE', msg); });
@@ -35,6 +35,15 @@ app.whenReady().then(() => {
     d.requestHeaders['Referer'] = 'https://coreichagas-bot.github.io/jarvis/'; cb({ requestHeaders: d.requestHeaders });
   });
   createWindow();
+  // atualização automática pelo GitHub Releases (só no app instalado)
+  if (app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR) {
+    try {
+      const { autoUpdater } = require('electron-updater');
+      autoUpdater.on('update-downloaded', () => { try { win.webContents.executeJavaScript("window.App && App.toast('⬆ Atualização do Jarvis baixada — vai ser instalada quando você fechar o app', 8000)"); } catch { } });
+      autoUpdater.checkForUpdatesAndNotify().catch(() => { });
+      setInterval(() => autoUpdater.checkForUpdates().catch(() => { }), 6 * 3600 * 1000);
+    } catch (e) { console.warn('updater', e.message); }
+  }
   // ícone na bandeja + atalho global
   try {
     tray = new Tray(nativeImage.createFromPath(path.join(ROOT, 'icons', 'icon-192.png')).resize({ width: 16, height: 16 }));

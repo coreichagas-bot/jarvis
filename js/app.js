@@ -237,9 +237,8 @@ const App = (() => {
         const c = cv.getContext('2d'), w = cv.width, h = cv.height; hist[k].push(k === 0 ? lv : 0.3 + 0.2 * Math.sin(now * 2 + Math.random())); if (hist[k].length > 60) hist[k].shift();
         c.clearRect(0, 0, w, h); c.strokeStyle = '#3ee0ff'; c.lineWidth = d; c.beginPath(); hist[k].forEach((v, i) => { const x = i / 59 * w, y = h - v * h * 0.9 - 1; i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke();
       });
-      requestAnimationFrame(loop);
     };
-    loop();
+    PERF.loop(loop, PERF.lite ? 24 : 40);
   }
   function tick() {
     const n = new Date();
@@ -263,9 +262,11 @@ const App = (() => {
     FX.fadeIntro(800);
     listening = true; setStatus('listening'); FX.sfx.listen(); setYou('');
     let text = '';
-    try { text = await Voice.listen(Store.d, { onInterim: t => setYou(t), onLevel: v => App._micLvl && App._micLvl(v) }); }
+    let voiceAtt = null;
+    try { text = await Voice.listen(Store.d, { direct: true, onInterim: t => setYou(t), onLevel: v => App._micLvl && App._micLvl(v) }); if (text && text.audio) { voiceAtt = text.audio; text = ''; } }
     catch (e) { listening = false; setStatus('idle'); toast(e.message === 'NOKEY' ? 'Configure a IA em Ajustes' : e.message); return; }
     listening = false; setStatus('idle');
+    if (voiceAtt) { emptyStreak = 0; setYou('🎙 ...'); return ask('', [voiceAtt]); }
     text = (text || '').trim();
     if (!text) { emptyStreak++; if ($('convMode').checked && emptyStreak < 2 && !Panels.isOpen()) setTimeout(listen, 300); else FX.sfx.stop(); return; }
     emptyStreak = 0; setYou(text);
@@ -282,9 +283,12 @@ const App = (() => {
     busy = true; setStatus('thinking'); setYou(text); setJ('');
     Voice.stop(); FX.fadeIntro(600);
     let out;
+    const spoken = !text && att.length === 1 && att[0].kind === 'audio';
+    if (spoken) text = '(mensagem de voz do usuário no áudio anexo: entenda o que ele disse e responda a isso; preencha "ouvi")';
     try { out = await AI.chat(D, text, att); }
     catch (e) { busy = false; setStatus('error'); setTimeout(() => setStatus('idle'), 1200); const t = 'Tive um problema ao acessar meu núcleo: ' + e.message; setJ(t); FX.sfx.error(); toast(e.message, 5000); return; }
     busy = false;
+    if (spoken) { text = out.ouvi || '(áudio)'; setYou(text); att = []; if (!out.ouvi && !out.fala) { setStatus('idle'); return; } }
     const attDesc = att.length ? ` [anexo: ${att.map(a => a.kind).join(', ')}]` : '';
     D.history.push({ role: 'user', text: text + attDesc, at: Date.now() });
     D.history.push({ role: 'model', text: JSON.stringify({ fala: out.fala, tela: (out.tela || '').slice(0, 1500), acoes: out.acoes }), at: Date.now() });
