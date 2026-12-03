@@ -1,7 +1,7 @@
 {
   "name": "jarvis",
   "productName": "J.A.R.V.I.S.",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "description": "Assistente pessoal Jarvis",
   "main": "desktop/main.js",
   "author": "Jarvis",

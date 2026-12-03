@@ -60,7 +60,7 @@ const FX = (() => {
   async function playIntro(settings) {
     stopIntro(true);
     if (!settings.introOn) return false;
-    const blob = await Store.loadIntro(); if (!blob) return false;
+    const blob = await Store.loadIntro(); if (!blob) return playIntroYT(settings);
     music = new Audio(URL.createObjectURL(blob)); music.volume = 0;
     try { await music.play(); } catch { return false; }
     const target = settings.introVolume ?? 0.8; let v = 0;
@@ -68,12 +68,27 @@ const FX = (() => {
     musicTimer = setTimeout(() => fadeIntro(), (settings.introSeconds || 30) * 1000);
     return true;
   }
-  function duck(on) { if (music) music.volume = on ? 0.12 : 0.6; }
+  // sem arquivo próprio: toca o clipe oficial no YouTube num mini player visível
+  const BIB = 'pAgnJDJN4VA'; let yt = null;
+  function ytCmd(func, args = []) { try { yt && yt.querySelector('iframe').contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), '*'); } catch { } }
+  function playIntroYT(settings) {
+    if (!navigator.onLine) return false;
+    yt = document.createElement('div'); yt.className = 'intro-yt';
+    yt.innerHTML = `<iframe src="https://www.youtube.com/embed/${BIB}?autoplay=1&playsinline=1&enablejsapi=1&controls=0&rel=0&modestbranding=1" allow="autoplay; encrypted-media" title="AC/DC - Back In Black"></iframe><div class="iy-t"><i></i><i></i><i></i> AC/DC — Back in Black</div><button class="iy-x" title="Parar música">×</button>`;
+    document.body.append(yt); yt.querySelector('.iy-x').onclick = () => stopIntro(true);
+    const vol = Math.round((settings.introVolume ?? 0.8) * 100);
+    yt.querySelector('iframe').onload = () => { setTimeout(() => { ytCmd('setVolume', [vol]); ytCmd('playVideo'); }, 400); };
+    music = { yt: true, volume: vol / 100, pause() { } };
+    musicTimer = setTimeout(() => fadeIntro(), (settings.introSeconds || 30) * 1000);
+    return true;
+  }
+  function duck(on) { if (music && music.yt) { ytCmd('setVolume', [on ? 12 : 60]); return; } if (music) music.volume = on ? 0.12 : 0.6; }
   function fadeIntro(ms = 2500) {
     if (!music) return; const m = music; music = null; clearTimeout(musicTimer);
+    if (m.yt) { const el = yt; let v = Math.round(m.volume * 100); const iv = setInterval(() => { v -= 4; if (v <= 0) { clearInterval(iv); el && el.remove(); if (yt === el) yt = null; } else { const f = el && el.querySelector('iframe'); try { f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'setVolume', args: [v] }), '*'); } catch { } } }, 100); return; }
     const step = m.volume / (ms / 80); const iv = setInterval(() => { m.volume = Math.max(0, m.volume - step); if (m.volume <= 0.01) { clearInterval(iv); m.pause(); } }, 80);
   }
-  function stopIntro(hard) { if (!music) return; if (hard) { music.pause(); music = null; } else fadeIntro(); }
+  function stopIntro(hard) { if (!music) return; if (hard) { music.pause(); if (music.yt && yt) { yt.remove(); yt = null; } music = null; clearTimeout(musicTimer); } else fadeIntro(); }
 
   // ---------- boot cinematográfico (fases) ----------
   function boot(cv, logEl, fillEl, pctEl, lines, durMs = 9000) {

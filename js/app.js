@@ -22,7 +22,7 @@ const App = (() => {
       'Verificando integridade dos sistemas: OK', 'Conectando módulos: WhatsApp · Instagram · YouTube', 'Montando interface holográfica', 'Modo estudante: pronto',
       'Criptografia local: AES ativa', D ? `Perfil identificado: ${name || Store.user}` : 'Nenhum perfil ativo', 'Todos os sistemas operacionais'];
     let musicOn = false;
-    if (D) musicOn = await FX.playIntro(D.settings);
+    musicOn = await FX.playIntro(D ? D.settings : { introOn: true, introVolume: 0.8, introSeconds: 30 });
     if (!musicOn) FX.whoosh(1.4);
     // rosto se materializa + título letra a letra
     const dur = musicOn ? 11000 : 9000;
@@ -168,7 +168,7 @@ const App = (() => {
     handleShare(); Desk.init();
     if (greet) setTimeout(() => greeting(fromLogin), 400);
   }
-  function applyFace() { const st = Store.d.settings; if (!st.faceV2) { st.faceV2 = true; st.faceMode = 'holo3d'; Store.save(); } if (face) face.setMode(['dots', 'mask', 'human', 'holo3d'].includes(Store.d.settings.faceMode) ? Store.d.settings.faceMode : 'holo3d'); }
+  function applyFace() { const st = Store.d.settings; if (!st.faceV4) { st.faceV4 = true; st.faceMode = 'holo3d'; Store.save(); } if (face) face.setMode(['dots', 'mask', 'human', 'holo3d'].includes(Store.d.settings.faceMode) ? Store.d.settings.faceMode : 'holo3d'); }
   async function greeting(fromLogin) {
     const D = Store.d, h = new Date().getHours();
     setJ('Consultando satélites meteorológicos...'); setStatus('thinking');
@@ -200,7 +200,8 @@ const App = (() => {
   function refreshHud() {
     const D = Store.d; if (!D) return; const s = D.settings, p = AI.activeProvider(s);
     $('stCore').textContent = p ? `NÚCLEO IA ${p === 'gemini' ? 'GEMINI' : 'GPT'} ATIVO` : 'NÚCLEO IA SEM CHAVE ⚠';
-    const vp = Voice.provider(s); $('stVoice').textContent = vp === 'device' ? 'Aparelho' : vp === 'openai' ? 'OpenAI ' + s.openaiVoice : 'Gemini ' + s.geminiVoice;
+    const vp = Voice.provider(s); if (!(vp === 'piper' && window.PiperTTS && PiperTTS.loading && !PiperTTS.ready)) $('stVoice').textContent = vp === 'device' ? 'Aparelho' : vp === 'piper' ? 'Neural do app' : vp === 'openai' ? 'OpenAI ' + s.openaiVoice : 'Gemini ' + s.geminiVoice;
+    if (vp === 'piper') Voice.warmPiper(s);
     const open = D.tasks.filter(t => !t.done).length; $('stTasks').textContent = open + ' abertas';
     const tb = $('taskBars'); if (tb) { tb.innerHTML = ''; for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() - 6 + i); const n = D.tasks.filter(t => t.done && new Date(t.at).toDateString() === d.toDateString()).length; const b = document.createElement('i'); b.style.height = (15 + Math.min(85, n * 20)) + '%'; tb.append(b); } }
     const nx = [...D.reminders.filter(r => !r.fired).map(r => ({ t: r.when, n: r.text })), ...D.events.filter(e => e.when > Date.now()).map(e => ({ t: e.when, n: e.title }))].sort((a, b) => a.t - b.t)[0];

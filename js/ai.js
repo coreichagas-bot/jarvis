@@ -107,14 +107,32 @@ AÇÕES DISPONÍVEIS (campo "tipo"):
     contents.push({ role: 'user', parts });
     const body = { contents, generationConfig: json ? { responseMimeType: 'application/json' } : {} };
     if (system) body.systemInstruction = { parts: [{ text: system }] };
-    const r = await fetch(GEM + encodeURIComponent(s.geminiModel || 'gemini-flash-latest') + ':generateContent', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': s.geminiKey }, body: JSON.stringify(body)
-    });
-    const j = await r.json().catch(() => ({}));
+    const { r, j } = await geminiPost(s, body);
     if (!r.ok) throw new Error(friendly('Gemini', r.status, j.error?.message));
     const txt = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
     if (!txt) throw new Error('O Gemini não respondeu (talvez bloqueio de conteúdo).');
     return txt;
+  }
+
+  // Gemini às vezes responde 503 (sobrecarregado) ou 500: tenta de novo e troca para outro modelo Flash
+  const GEM_FALLBACK = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'];
+  async function geminiPost(s, body, method = 'generateContent') {
+    const models = [...new Set([s.geminiModel || 'gemini-flash-latest', ...GEM_FALLBACK])];
+    let last = null;
+    for (let i = 0; i < models.length; i++) {
+      for (let tryN = 0; tryN < 2; tryN++) {
+        let r; try { r = await fetch(GEM + encodeURIComponent(models[i]) + ':' + method, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': s.geminiKey }, body: JSON.stringify(body) }); }
+        catch (e) { last = { r: { ok: false, status: 0 }, j: { error: { message: 'sem internet' } } }; break; }
+        const j = await r.json().catch(() => ({}));
+        if (r.ok) { if (i > 0) console.info('Gemini: usando', models[i]); return { r, j }; }
+        last = { r, j };
+        if (r.status === 503 || r.status === 500 || r.status === 502 || r.status === 504) { await new Promise(w => setTimeout(w, 700 * (tryN + 1))); continue; }
+        break; // outros erros: pula para o próximo modelo (404/429) ou desiste (chave)
+      }
+      const st = last.r.status;
+      if (st === 400 || st === 401 || st === 403) break;
+    }
+    return last;
   }
 
   async function openai(s, system, history, userText, attachments = [], json = true) {
@@ -141,6 +159,8 @@ AÇÕES DISPONÍVEIS (campo "tipo"):
     if (status === 400 && /API key|api_key/i.test(msg)) return `Chave do ${who} inválida. Confira em Ajustes.`;
     if (status === 401 || status === 403) return `Chave do ${who} recusada (${status}). Confira em Ajustes.`;
     if (status === 404) return `Modelo não encontrado no ${who}. Troque o nome do modelo em Ajustes. (${msg.slice(0, 90)})`;
+    if (status === 503 || status === 500 || status === 502) return `O ${who} está sobrecarregado agora (erro ${status}). Tentei outros modelos e não deu; tente de novo em alguns segundos.`;
+    if (status === 0) return `Sem conexão com o ${who}. Confira a internet.`;
     if (status === 429) return `Limite de uso do ${who} atingido. Espere um pouco ou troque de provedor.`;
     return `${who} erro ${status}: ${msg.slice(0, 140)}`;
   }

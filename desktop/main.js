@@ -15,7 +15,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: Math.min(1280, width), height: Math.min(860, height), minWidth: 380, minHeight: 600,
     backgroundColor: '#02060d', title: 'J.A.R.V.I.S.', icon: path.join(ROOT, 'icons', 'icon-512.png'), autoHideMenuBar: true,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' }
   });
   win.loadFile(path.join(ROOT, 'index.html'));
   if (process.env.JARVIS_SMOKE) win.webContents.on('console-message', (e, lvl, msg) => { if (lvl >= 2) console.log('PAGE', msg); });
@@ -30,6 +30,10 @@ app.whenReady().then(() => {
   session.defaultSession.setDisplayMediaRequestHandler((req, cb) => {
     desktopCapturer.getSources({ types: ['screen'] }).then(s => cb({ video: s[0], audio: 'loopback' })).catch(() => cb({}));
   }, { useSystemPicker: false });
+  // players do YouTube exigem um site de origem: usa a página oficial do Jarvis
+  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['https://www.youtube.com/embed/*', 'https://www.youtube-nocookie.com/embed/*'] }, (d, cb) => {
+    d.requestHeaders['Referer'] = 'https://coreichagas-bot.github.io/jarvis/'; cb({ requestHeaders: d.requestHeaders });
+  });
   createWindow();
   // ícone na bandeja + atalho global
   try {
@@ -166,6 +170,8 @@ if (process.env.JARVIS_SMOKE) app.whenReady().then(() => setTimeout(async () => 
     const sys = await wc.executeJavaScript('window.jarvisDesktop.sysInfo().then(s=>JSON.stringify({cpu:s.cpu,ram:s.ramTotal,procs:s.procs.length,disks:s.disks.length,temp:s.tempMB}))'); out.push(sys);
     const yt = await wc.executeJavaScript('window.jarvisDesktop.ytSearch("back in black acdc").then(r=>JSON.stringify(r[0]||null))'); out.push('yt=' + yt);
     out.push('head3d=' + await wc.executeJavaScript('JSON.stringify({ready: !!(window.Head3D&&Head3D.ready), failed: !!(window.Head3D&&Head3D.failed)})'));
+    out.push('piper=' + await wc.executeJavaScript('PiperTTS.load().then(()=>PiperTTS.speak("Olá, teste de voz.")).then(b=>"ok "+b.size).catch(e=>"ERR "+e.message)'));
+    out.push('face=' + await wc.executeJavaScript('Store.d ? Store.d.settings.faceMode : "sem conta"'));
     out.push('chrome=' + await wc.executeJavaScript('typeof window.jarvisDesktop.openInChrome + "/" + typeof Slides'));
     const img = await wc.capturePage(); fs.writeFileSync(process.env.JARVIS_SMOKE, img.toPNG());
   } catch (e) { out.push('ERR ' + e.message); }

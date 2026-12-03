@@ -50,9 +50,14 @@ const Voice = (() => {
     for (let i = 0; i < n; i++) { let v = bin.charCodeAt(i * 2) | (bin.charCodeAt(i * 2 + 1) << 8); if (v > 32767) v -= 65536; ch[i] = v / 32768; }
     return ab;
   }
+  async function ttsPiper(s, text) {
+    if (!window.PiperTTS) throw new Error('Voz do app indisponível');
+    const blob = await PiperTTS.speak(text);
+    return FX.ac().decodeAudioData(await blob.arrayBuffer());
+  }
   function playBuffer(ab) {
     return new Promise(res => {
-      const a = FX.ac(), src = a.createBufferSource(); src.buffer = ab; src.connect(getAnalyser());
+      const a = FX.ac(), src = a.createBufferSource(); src.buffer = ab; src.playbackRate.value = ab._piper ? Math.max(0.8, Math.min(1.25, Store.d?.settings.rate || 1)) : 1; src.connect(getAnalyser());
       curSrc = src; src.onended = () => { if (curSrc === src) curSrc = null; res(); }; src.start();
     });
   }
@@ -60,7 +65,7 @@ const Voice = (() => {
     const vs = speechSynthesis.getVoices();
     if (s.deviceVoice) { const v = vs.find(v => v.name === s.deviceVoice); if (v) return v; }
     const pt = vs.filter(v => /pt[-_]BR/i.test(v.lang));
-    return pt.find(v => /antonio|daniel|male|masculin|google/i.test(v.name)) || pt[0] || vs.find(v => /^pt/i.test(v.lang)) || null;
+    return pt.find(v => /natural|neural|online|premium|enhanced|aprimorad/i.test(v.name) && /antonio|thiago|daniel|felipe|male|masculin/i.test(v.name)) || pt.find(v => /natural|neural|online|premium|enhanced|aprimorad/i.test(v.name)) || pt.find(v => /google/i.test(v.name)) || pt.find(v => /antonio|daniel|felipe|male|masculin/i.test(v.name)) || pt[0] || vs.find(v => /^pt/i.test(v.lang)) || null;
   }
   function speakDevice(s, text) {
     return new Promise(res => {
@@ -78,25 +83,42 @@ const Voice = (() => {
     });
   }
 
+  const bad = {}; // provedores que falharam nesta sessão (chave errada, sem créditos...)
+  const piperOk = () => !!window.PiperTTS && !PiperTTS.failed;
   function provider(s) {
     const p = s.ttsProvider || 'auto';
-    if (p === 'openai' && s.openaiKey) return 'openai';
-    if (p === 'gemini' && s.geminiKey) return 'gemini';
+    if (p === 'openai' && s.openaiKey && !bad.openai) return 'openai';
+    if (p === 'gemini' && s.geminiKey && !bad.gemini) return 'gemini';
+    if (p === 'piper' && piperOk()) return 'piper';
     if (p === 'device') return 'device';
-    if (p === 'auto') return s.openaiKey ? 'openai' : s.geminiKey ? 'gemini' : 'device';
-    return 'device';
+    if (s.openaiKey && !bad.openai) return 'openai';
+    if (s.geminiKey && !bad.gemini) return 'gemini';
+    return piperOk() ? 'piper' : 'device';
+  }
+  // baixa a voz neural do app em segundo plano (uma vez) e avisa o progresso
+  let warned = false;
+  function warmPiper(s) {
+    if (!piperOk() || PiperTTS.ready || PiperTTS.loading) return;
+    PiperTTS.isCached().then(cached => {
+      if (!cached && !warned) { warned = true; window.App && App.toast('🎙 Baixando a voz neural do Jarvis (63 MB, só uma vez)...', 6000); }
+      PiperTTS.load(p => { const el = document.getElementById('stVoice'); if (el && p < 1) el.textContent = 'Voz ' + Math.round(p * 100) + '%'; })
+        .then(() => { const el = document.getElementById('stVoice'); if (el) el.textContent = 'Neural do app'; if (!cached) window.App && App.toast('✓ Voz neural pronta'); })
+        .catch(e => console.warn('Voz do app falhou', e));
+    });
   }
 
   async function speak(s, text, hooks = {}) {
     text = clean(text); if (!text) return;
     stop(); stopFlag = false;
-    const prov = provider(s);
+    let prov = provider(s);
+    // voz do app ainda baixando: fala com a do aparelho enquanto isso
+    if (prov === 'piper' && !PiperTTS.ready) { warmPiper(s); prov = 'device'; }
     hooks.onStart && hooks.onStart(prov);
     try {
       if (prov === 'device') await speakDevice(s, text);
       else {
         // divide textos longos em blocos para começar a falar mais rápido
-        const chunks = splitChunks(text, prov === 'gemini' ? 380 : 900);
+        const chunks = splitChunks(text, prov === 'gemini' ? 380 : prov === 'piper' ? 160 : 900);
         let pending = synth(prov, s, chunks[0]);
         for (let i = 0; i < chunks.length; i++) {
           const ab = await pending; if (stopFlag) break;
@@ -105,13 +127,20 @@ const Voice = (() => {
         }
       }
     } catch (e) {
-      console.warn('TTS falhou, usando voz do aparelho', e);
+      console.warn('TTS falhou', prov, e);
+      if (/ 40[0-3]| 429|quota|key/i.test(e.message)) bad[prov] = true;
       hooks.onFallback && hooks.onFallback(e);
-      if (!stopFlag) await speakDevice(s, text);
+      if (!stopFlag) {
+        let next = provider(s);
+        if (next === prov && prov !== 'piper' && piperOk() && PiperTTS.ready) next = 'piper'; // erro temporário (ex.: 503): usa a voz do app só desta vez
+        if (next !== prov && next !== 'device' && (next !== 'piper' || PiperTTS.ready)) { if (next === 'piper' && !bad[prov]) { s = Object.assign({}, s, { ttsProvider: 'piper' }); } return speak(s, text, hooks); }
+        if (next === 'piper') warmPiper(s);
+        await speakDevice(s, text);
+      }
     }
     hooks.onEnd && hooks.onEnd();
   }
-  const synth = (prov, s, t) => prov === 'openai' ? ttsOpenAI(s, t) : ttsGemini(s, t);
+  const synth = (prov, s, t) => prov === 'openai' ? ttsOpenAI(s, t) : prov === 'piper' ? ttsPiper(s, t).then(b => (b._piper = 1, b)) : ttsGemini(s, t);
   function splitChunks(t, max) {
     const sents = t.match(/[^.!?]+[.!?]*\s*/g) || [t]; const out = []; let cur = '';
     for (const x of sents) { if ((cur + x).length > max && cur) { out.push(cur.trim()); cur = ''; } cur += x; }
@@ -170,5 +199,5 @@ const Voice = (() => {
   }
   function stopListening() { try { rec && rec.stop(); } catch { } try { mediaRec && mediaRec.state === 'recording' && mediaRec.stop(); } catch { } }
 
-  return { speak, stop, listen, stopListening, readLevel, waveData, clean, provider, hasNativeSTT, voices: () => ('speechSynthesis' in window ? speechSynthesis.getVoices() : []) };
+  return { warmPiper, speak, stop, listen, stopListening, readLevel, waveData, clean, provider, hasNativeSTT, voices: () => ('speechSynthesis' in window ? speechSynthesis.getVoices() : []) };
 })();
